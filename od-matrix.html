@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Trips & OD Matrix — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters">
+        <select class="chip-select" id="districtFilter"><option value="">All districts</option></select>
+        <span class="chip-select">Weekday</span>
+        <span class="chip-select">All modes</span>
+      </div>
+    </div>
+    <div class="content">
+      <span class="demo-flag">⚠ Synthetic OD dataset for demonstration</span>
+
+      <div class="grid" style="grid-template-columns:1fr 380px;gap:16px;margin-top:16px;">
+        <div class="panel" style="padding:0;overflow:hidden;">
+          <div id="odMap" class="map h-420" style="border:none;border-radius:0;"></div>
+        </div>
+        <div class="panel">
+          <h2>Selected flow</h2>
+          <div id="flowDetail"><p style="color:var(--text-muted);">Click a desire line on the map, or a row below, to inspect an origin–destination flow.</p></div>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>Origin–Destination matrix</h2></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Origin</th><th>Destination</th><th class="num">Observed (sample)</th><th class="num">Estimated (population)</th><th class="num">Growth</th><th>Confidence</th></tr></thead>
+          <tbody id="odRows"></tbody>
+        </table>
+      </div>
+
+      <div class="section-title"><h2>Observed vs. estimated — why the two numbers differ</h2></div>
+      <div class="panel">
+        <p>The platform never presents raw sample counts as population truth. "Observed" is what participating devices actually recorded; "Estimated" applies an expansion factor correcting for smartphone-ownership bias, age bias, and geographic sampling gaps.</p>
+        <div class="evidence">
+          Example — Kakkanad → InfoPark: <b>7,845</b> trips observed from participating devices this week, expanded to an estimated <b>52,300</b> population-level daily trips, correcting for smartphone-ownership and geographic sampling bias.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("od-matrix.html", "Trips & Demand", "Trips & OD Matrix");
+
+const dSel = document.getElementById("districtFilter");
+NATPAC_DEMO.districts.forEach(d=>dSel.innerHTML += `<option value="${d}">${d}</option>`);
+
+function showFlow(p){
+  const oz = NATPAC_DEMO.zoneObj(p.o), dz = NATPAC_DEMO.zoneObj(p.d);
+  const topPurpose = Object.entries(p.purpose).sort((a,b)=>b[1]-a[1])[0];
+  const topMode = Object.entries(p.modes).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById("flowDetail").innerHTML = `
+    <div class="chain">
+      <div class="node">${oz.name}</div>
+      <div class="leg"><span class="mode">${p.trips.toLocaleString()} trips/day</span></div>
+      <div class="node">${dz.name}</div>
+    </div>
+    <div class="stat-strip" style="justify-content:flex-start;gap:20px;">
+      <div class="s"><div class="v">+${p.growth.toFixed(1)}%</div><div class="k">3-mo growth</div></div>
+      <div class="s"><div class="v">${topMode[1]}%</div><div class="k">Top mode: ${topMode[0]}</div></div>
+      <div class="s"><div class="v">${topPurpose[1]}%</div><div class="k">Top purpose: ${topPurpose[0]}</div></div>
+    </div>
+    <p style="font-size:12.5px;margin-top:10px;"><span class="badge observed">Observed</span> ${(p.trips*0.15).toFixed(0)} sample trips &nbsp; <span class="badge estimated">Estimated</span> ${p.trips.toLocaleString()} population trips/day</p>
+  `;
+}
+
+// Map with desire lines
+const map = L.map('odMap').setView([9.9, 76.5], 8);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap contributors', maxZoom:19}).addTo(map);
+
+NATPAC_DEMO.zones.forEach(z=>{
+  L.circleMarker([z.lat,z.lng], {radius:5, color:'#0F6E5C', fillColor:'#5FC9AE', fillOpacity:1, weight:1.5})
+    .addTo(map).bindTooltip(z.name, {direction:'top'});
+});
+
+const maxTrips = Math.max(...NATPAC_DEMO.odPairs.map(p=>p.trips));
+NATPAC_DEMO.odPairs.forEach(p=>{
+  const oz = NATPAC_DEMO.zoneObj(p.o), dz = NATPAC_DEMO.zoneObj(p.d);
+  const weight = 1.5 + (p.trips/maxTrips)*9;
+  const line = L.polyline([[oz.lat,oz.lng],[dz.lat,dz.lng]], {color:'#0F6E5C', weight, opacity:0.55}).addTo(map);
+  line.on('click', ()=>showFlow(p));
+  line.on('mouseover', ()=>line.setStyle({opacity:0.9,color:'#B8862B'}));
+  line.on('mouseout', ()=>line.setStyle({opacity:0.55,color:'#0F6E5C'}));
+});
+
+// OD table
+function renderTable(){
+  const filterD = dSel.value;
+  const rows = NATPAC_DEMO.odPairs.filter(p=>{
+    if(!filterD) return true;
+    return NATPAC_DEMO.zoneObj(p.o).district===filterD || NATPAC_DEMO.zoneObj(p.d).district===filterD;
+  }).sort((a,b)=>b.trips-a.trips);
+
+  document.getElementById("odRows").innerHTML = rows.map(p=>{
+    const conf = p.trips>20000?"high":p.trips>8000?"medium":"low";
+    return `<tr style="cursor:pointer" onclick='showFlow(${JSON.stringify(p).replace(/'/g,"&apos;")})'>
+      <td>${NATPAC_DEMO.zoneName(p.o)}</td>
+      <td>${NATPAC_DEMO.zoneName(p.d)}</td>
+      <td class="num">${(p.trips*0.15).toFixed(0)}</td>
+      <td class="num">${p.trips.toLocaleString()}</td>
+      <td class="num" style="color:var(--teal-700)">+${p.growth.toFixed(1)}%</td>
+      <td><span class="badge ${conf}">${conf}</span></td>
+    </tr>`;
+  }).join("");
+}
+renderTable();
+dSel.addEventListener("change", renderTable);
+showFlow(NATPAC_DEMO.odPairs[0]);
+</script>
+</body>
+</html>

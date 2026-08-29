@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>My Tracked Trips — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters"><a class="btn primary" href="live-tracking.html">+ Track new trip</a></div>
+    </div>
+    <div class="content">
+      <div id="mapWrap" class="panel" style="padding:0;overflow:hidden;margin-bottom:16px;display:none;">
+        <div id="allMap" class="map h-320" style="border:none;border-radius:0;"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><h2>Your trip log</h2><span id="countLabel" style="font-size:12px;color:var(--text-muted);"></span></div>
+        <div id="tripsBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("my-trips.html", "Field Collection", "My Tracked Trips");
+
+const trips = getTrips();
+document.getElementById("countLabel").textContent = trips.length + " trip" + (trips.length===1?"":"s") + " recorded on this device";
+
+if(trips.length===0){
+  document.getElementById("tripsBody").innerHTML = `<div class="empty">No trips tracked yet.<br><a href="live-tracking.html">Track your first trip →</a></div>`;
+} else {
+  document.getElementById("mapWrap").style.display = "block";
+  document.getElementById("tripsBody").innerHTML = `
+    <table>
+      <thead><tr><th>Trip</th><th>Date</th><th>Mode</th><th>Purpose</th><th class="num">Distance</th><th class="num">Duration</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        ${trips.map(t=>{
+          const d = new Date(t.startTime);
+          const mode = t.modeConfirmed || t.modeGuess;
+          const confBadge = !t.validated ? '<span class="badge medium">unconfirmed</span>' : '<span class="badge high">validated</span>';
+          return `<tr>
+            <td class="mono">${t.id}</td>
+            <td>${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}</td>
+            <td>${mode}</td>
+            <td>${t.purpose || "—"}</td>
+            <td class="num">${t.distanceKm} km</td>
+            <td class="num">${fmtDuration(t.durationMs)}</td>
+            <td>${confBadge}</td>
+            <td>
+              <a class="btn ghost" href="trip-review.html?id=${t.id}">${t.validated? "Edit":"Review"}</a>
+              <button class="btn ghost" onclick="removeTrip('${t.id}')" style="color:var(--coral-700);">Delete</button>
+            </td>
+          </tr>`;
+        }).join("")}
+      </tbody>
+    </table>
+  `;
+
+  const map = L.map('allMap').setView([trips[0].points[0].lat, trips[0].points[0].lng], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap contributors', maxZoom:19}).addTo(map);
+  const colors = ["#0F6E5C","#3A6EA5","#B8862B","#B4432E","#5FC9AE","#8A5E14"];
+  const group = [];
+  trips.forEach((t,i)=>{
+    const latlngs = t.points.map(p=>[p.lat,p.lng]);
+    const poly = L.polyline(latlngs, {color:colors[i%colors.length], weight:3}).addTo(map);
+    group.push(poly);
+  });
+  if(group.length){
+    const bounds = group[0].getBounds();
+    group.forEach(g=>bounds.extend(g.getBounds()));
+    map.fitBounds(bounds, {padding:[30,30]});
+  }
+}
+
+function removeTrip(id){
+  if(confirm("Delete this trip permanently?")){
+    deleteTrip(id);
+    window.location.reload();
+  }
+}
+</script>
+</body>
+</html>

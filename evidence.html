@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Decision Evidence — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar"><div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div><div class="filters" id="accountBadge"></div></div>
+    <div class="content" id="page"></div>
+  </div>
+</div>
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("evidence.html", "Decision Center", "Decision Evidence & Impact");
+renderAccountBadge();
+const auth=requireRole("admin");
+if(auth){
+const q=NATPAC_DEMO.corridors.filter(c=>c.priority==="High");
+const dq=NATPAC_DEMO.dataQuality||[];
+const page=document.getElementById("page");
+page.innerHTML=`
+<span class="demo-flag">Decision-support demo. Figures are synthetic planning data and must be validated against official surveys, engineering studies and financial assessments before public investment decisions.</span>
+<div class="section-title"><h2>Decision Evidence</h2></div>
+<div class="grid grid-4">
+ <div class="panel kpi"><div class="label">High-priority corridors</div><div class="value">${q.length}</div><div class="sub">Demand / congestion signal</div></div>
+ <div class="panel kpi"><div class="label">Evidence districts</div><div class="value">${dq.length}</div><div class="sub">Coverage available</div></div>
+ <div class="panel kpi"><div class="label">Schemes in pipeline</div><div class="value">${NATPAC_DEMO.schemes.length}</div><div class="sub">Require evaluation</div></div>
+ <div class="panel kpi"><div class="label">Decision status</div><div class="value" style="font-size:22px;">SUPPORT</div><div class="sub">Not automatic approval</div></div>
+</div>
+<div class="section-title"><h2>Problem → Evidence → Intervention</h2></div>
+<div class="panel"><table><thead><tr><th>Government problem</th><th>Evidence to inspect</th><th>Possible intervention</th><th>Decision state</th></tr></thead><tbody>
+<tr><td>Recurring congestion</td><td>Peak-hour speed, corridor demand, OD flows</td><td>Junction / corridor improvement, traffic management</td><td><span class="badge high">Investigate</span></td></tr>
+<tr><td>Public-transport demand gap</td><td>OD demand, mode share, service coverage</td><td>Route extension / frequency / capacity</td><td><span class="badge high">Investigate</span></td></tr>
+<tr><td>Competing investment options</td><td>Demand, beneficiaries, cost, scenario impact</td><td>Compare and prioritize schemes</td><td><span class="badge medium">Evaluate</span></td></tr>
+<tr><td>Post-project performance</td><td>Before vs after mobility indicators</td><td>Retain, modify or investigate intervention</td><td><span class="badge medium">Monitor</span></td></tr>
+</tbody></table></div>
+<div class="section-title"><h2>Evidence confidence</h2></div>
+<div class="panel"><table><thead><tr><th>District</th><th>Sample trips</th><th>GPS validity</th><th>Coverage</th><th>Use</th></tr></thead><tbody>
+${dq.map(d=>`<tr><td>${d.district}</td><td class="num">${d.sampleTrips.toLocaleString()}</td><td>${d.gpsValidPct}%</td><td><span class="badge ${d.coverage==='High'?'high':d.coverage==='Medium'?'medium':'low'}">${d.coverage}</span></td><td>${d.coverage==='High'?'Suitable for stronger analysis':'Needs additional validation'}</td></tr>`).join('')}
+</tbody></table></div>
+<div id="impact" class="section-title"><h2>Before → After Impact Framework</h2></div>
+<div class="grid grid-3">
+ <div class="panel"><h3>Mobility outcome</h3><p>Compare corridor speed, delay, trip time and congestion intensity before and after an intervention.</p></div>
+ <div class="panel"><h3>Demand outcome</h3><p>Compare trip volumes, OD flows, mode share and public-transport usage against the baseline.</p></div>
+ <div class="panel"><h3>Service outcome</h3><p>Measure whether the intervention reached the intended demand and improved accessibility.</p></div>
+</div>
+<div class="section-title"><h2>Decision safeguards</h2></div>
+<div class="panel"><ul><li>Observed mobility data should be separated from estimates and synthetic demo values.</li><li>Small or biased samples should not be treated as population-wide truth without weighting and validation.</li><li>Project recommendations are decision support, not automatic approval for spending.</li><li>Major projects still require the applicable engineering, environmental, financial and statutory studies.</li></ul></div>`;
+}
+</script>
+</body>
+</html>

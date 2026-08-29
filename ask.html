@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Ask Mobility Data — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters" id="accountBadge"></div>
+    </div>
+    <div class="content">
+      <div class="panel">
+        <h2>Ask Mobility Data</h2>
+        <p style="color:var(--text-muted);">This module is planned but not yet built in this demo. Everything else in the platform — login, live GPS tracking, trip validation, OD matrix, modal split, corridors & priority scoring, and budget/scheme evaluation — is working now.</p>
+        <a class="btn primary" href="index.html">← Back to Overview</a>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("ask.html", "Intelligence & Trust", "Ask Mobility Data");
+renderAccountBadge();
+</script>
+</body>
+</html>

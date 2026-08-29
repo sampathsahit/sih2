@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Log in — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  body{background:var(--ink-900);}
+  .loginWrap{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px;}
+  .loginCard{background:var(--panel);border-radius:12px;padding:32px;width:100%;max-width:420px;}
+  .brandRow{display:flex;align-items:center;gap:9px;margin-bottom:22px;}
+  .brandRow .dot{width:9px;height:9px;border-radius:50%;background:var(--teal-500);}
+  .roleTabs{display:flex;border:1px solid var(--panel-line);border-radius:999px;overflow:hidden;margin-bottom:20px;}
+  .roleTabs button{flex:1;border:none;background:var(--panel);padding:10px;font-size:13px;font-weight:600;color:var(--text-muted);}
+  .roleTabs button.on{background:var(--teal-700);color:#fff;}
+</style>
+</head>
+<body>
+<div class="loginWrap">
+  <div class="loginCard">
+    <div class="brandRow"><span class="dot"></span><span style="font-family:var(--font-display);font-weight:700;font-size:16px;">NATPAC MOBILITY</span></div>
+    <h2 style="margin-bottom:4px;">Sign in</h2>
+    <p style="color:var(--text-muted);font-size:12.5px;margin-bottom:18px;">Choose your access type to enter the NATPAC mobility platform. This demo stores the session only in this browser.</p>
+
+    <div class="roleTabs">
+      <button id="tabUser" class="on">Citizen / User</button>
+      <button id="tabAdmin">Government / Admin</button>
+    </div>
+
+    <div class="form-row"><label>Name</label><input type="text" id="nameInput" placeholder="e.g. Anjali Menon"></div>
+    <div class="form-row" id="deptRow" style="display:none;">
+      <label>Department / Office</label>
+      <select id="deptInput">
+        <option>NATPAC — Transportation Planning Division</option>
+        <option>KSCSTE — Kerala State</option>
+        <option>Kerala State Transport Department</option>
+        <option>District Collectorate</option>
+      </select>
+    </div>
+
+    <div id="userNote" class="evidence" style="margin:6px 0 16px 0;">
+      Citizen access provides consent-based live GPS tracking, trip logs, trip validation, contribution points, reward milestones, and privacy controls.
+    </div>
+    <div id="adminNote" class="evidence" style="margin:6px 0 16px 0;display:none;">
+      Government access provides traffic intelligence, transport-service expansion planning, OD demand, modal split, corridor priorities, budget evaluation, what-if scenarios, live mobility evidence, and data-quality analysis.
+    </div>
+
+    <button class="btn primary" id="loginBtn" style="width:100%;">Continue</button>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+let role = "user";
+const tabUser = document.getElementById("tabUser"), tabAdmin = document.getElementById("tabAdmin");
+const deptRow = document.getElementById("deptRow");
+const userNote = document.getElementById("userNote"), adminNote = document.getElementById("adminNote");
+
+function setRoleUI(r){
+  role = r;
+  tabUser.classList.toggle("on", r==="user");
+  tabAdmin.classList.toggle("on", r==="admin");
+  deptRow.style.display = r==="admin" ? "block" : "none";
+  userNote.style.display = r==="admin" ? "none" : "block";
+  adminNote.style.display = r==="admin" ? "block" : "none";
+}
+tabUser.addEventListener("click", ()=>setRoleUI("user"));
+tabAdmin.addEventListener("click", ()=>setRoleUI("admin"));
+
+document.getElementById("loginBtn").addEventListener("click", ()=>{
+  const name = document.getElementById("nameInput").value.trim() || (role==="admin" ? "Officer" : "Citizen");
+  setAuth(name, role);
+  window.location.href = role==="admin" ? "admin.html" : "index.html";
+});
+
+// pre-fill from existing session if present
+const existing = getAuth();
+if(existing){
+  document.getElementById("nameInput").value = existing.name;
+  setRoleUI(existing.role);
+}
+</script>
+</body>
+</html>

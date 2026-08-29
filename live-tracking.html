@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Live Trip Tracking — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles">
+        <div class="eyebrow" id="topEyebrow"></div>
+        <h1 id="topTitle"></h1>
+      </div>
+      <div class="filters"><span class="role-badge">Field Collection Mode</span></div>
+    </div>
+
+    <div class="content">
+      <div class="grid" style="grid-template-columns:340px 1fr;gap:16px;align-items:start;">
+
+        <div class="panel">
+          <div class="center-track">
+            <div class="track-dial" id="dial">
+              <div class="t" id="dialTime">00:00</div>
+              <div class="l" id="dialState">Ready</div>
+            </div>
+            <button class="btn primary" id="btnStart" style="width:100%;">Start trip</button>
+            <button class="btn danger" id="btnStop" style="width:100%;display:none;margin-top:8px;">End trip</button>
+            <p id="permNote" style="font-size:12px;color:var(--text-muted);margin-top:14px;">
+              Your browser will ask permission to use location. Points are recorded only while a trip is active, and stay on this device (localStorage) — nothing is uploaded.
+            </p>
+          </div>
+          <hr class="sep">
+          <div class="stat-strip">
+            <div class="s"><div class="v" id="statDist">0.00 km</div><div class="k">Distance</div></div>
+            <div class="s"><div class="v" id="statSpeed">0 km/h</div><div class="k">Current speed</div></div>
+            <div class="s"><div class="v" id="statPts">0</div><div class="k">GPS fixes</div></div>
+          </div>
+          <div class="s" style="text-align:center;margin-top:6px;">
+            <div class="v" id="statAcc" style="font-size:13px;">—</div>
+            <div class="k">Location accuracy</div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:0;overflow:hidden;">
+          <div id="liveMap" class="map h-420" style="border:none;border-radius:0;"></div>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>What's actually happening</h2></div>
+      <div class="grid grid-3">
+        <div class="panel"><h3>1. Collect</h3><p>navigator.geolocation.watchPosition() streams lat/lng, accuracy, and timestamp while the trip is active — the same raw signal a phone sensor SDK would provide.</p></div>
+        <div class="panel"><h3>2. Segment</h3><p>Pressing Start marks trip start (a "stay point" ends); pressing End marks trip end and freezes the trajectory as one trip.</p></div>
+        <div class="panel"><h3>3. Infer</h3><p>Average and max speed across the trip feed a simple rule-based mode classifier with a confidence score — you'll confirm or correct it next.</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("live-tracking.html", "Field Collection", "Live Trip Tracking");
+
+let watchId = null;
+let points = [];
+let startTs = null;
+let timerInt = null;
+let map, polyline, marker;
+
+function initMap(center){
+  map = L.map('liveMap', {zoomControl:true}).setView(center || [10.05,76.28], 12);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'&copy; OpenStreetMap contributors', maxZoom:19
+  }).addTo(map);
+  polyline = L.polyline([], {color:'#0F6E5C', weight:4}).addTo(map);
+  marker = L.circleMarker(center || [10.05,76.28], {radius:7, color:'#0F6E5C', fillColor:'#5FC9AE', fillOpacity:1, weight:2}).addTo(map);
+}
+initMap();
+
+// try to center map on current position immediately (no recording)
+if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(
+    pos=>{ map.setView([pos.coords.latitude,pos.coords.longitude], 15);
+           marker.setLatLng([pos.coords.latitude,pos.coords.longitude]); },
+    err=>{ document.getElementById("permNote").textContent = "Location permission not yet granted — click Start trip to request it."; }
+  );
+}
+
+function fmtClock(ms){
+  const s=Math.floor(ms/1000), h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  return (h>0?String(h).padStart(2,"0")+":":"") + String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+}
+
+function startTrip(){
+  if(!navigator.geolocation){
+    alert("Geolocation isn't available in this browser."); return;
+  }
+  points = [];
+  startTs = Date.now();
+  document.getElementById("dial").classList.add("active");
+  document.getElementById("dialState").textContent = "Tracking";
+  document.getElementById("btnStart").style.display = "none";
+  document.getElementById("btnStop").style.display = "block";
+  polyline.setLatLngs([]);
+
+  timerInt = setInterval(()=>{
+    document.getElementById("dialTime").textContent = fmtClock(Date.now()-startTs);
+  }, 1000);
+
+  watchId = navigator.geolocation.watchPosition(onPosition, onError, {
+    enableHighAccuracy:true, maximumAge:1000, timeout:15000
+  });
+}
+
+function onPosition(pos){
+  const p = {
+    lat: pos.coords.latitude, lng: pos.coords.longitude,
+    accuracy: pos.coords.accuracy, speed: pos.coords.speed, // m/s or null
+    t: Date.now()
+  };
+  points.push(p);
+  polyline.addLatLng([p.lat,p.lng]);
+  marker.setLatLng([p.lat,p.lng]);
+  map.panTo([p.lat,p.lng]);
+
+  document.getElementById("statPts").textContent = points.length;
+  document.getElementById("statAcc").textContent = Math.round(p.accuracy) + " m";
+
+  let dist = 0;
+  for(let i=1;i<points.length;i++) dist += haversineKm(points[i-1], points[i]);
+  document.getElementById("statDist").textContent = dist.toFixed(2) + " km";
+
+  let speedKmh = p.speed!=null ? p.speed*3.6 : null;
+  if(speedKmh==null && points.length>1){
+    const prev = points[points.length-2];
+    const dKm = haversineKm(prev, p);
+    const dHr = (p.t-prev.t)/3600000;
+    speedKmh = dHr>0 ? dKm/dHr : 0;
+  }
+  document.getElementById("statSpeed").textContent = (speedKmh!=null ? speedKmh.toFixed(1) : "—") + " km/h";
+}
+
+function onError(err){
+  document.getElementById("dialState").textContent = "Location error";
+  document.getElementById("permNote").textContent = "Location error: " + err.message + ". Check browser/OS location permissions.";
+}
+
+function stopTrip(){
+  if(watchId!=null) navigator.geolocation.clearWatch(watchId);
+  clearInterval(timerInt);
+  document.getElementById("dial").classList.remove("active");
+  document.getElementById("dialState").textContent = "Ready";
+  document.getElementById("btnStart").style.display = "block";
+  document.getElementById("btnStop").style.display = "none";
+
+  if(points.length < 2){
+    alert("Not enough GPS fixes were recorded to save this trip (need at least 2). Try moving somewhere with a clearer sky view, or keep the trip open longer.");
+    return;
+  }
+
+  let dist = 0;
+  for(let i=1;i<points.length;i++) dist += haversineKm(points[i-1], points[i]);
+  const durationMs = points[points.length-1].t - points[0].t;
+  const avgSpeedKmh = durationMs>0 ? dist/(durationMs/3600000) : 0;
+  const speedSamples = points.filter(p=>p.speed!=null).map(p=>p.speed*3.6);
+  const maxSpeedKmh = speedSamples.length ? Math.max(...speedSamples) : avgSpeedKmh*1.4;
+  const modeGuess = inferMode(avgSpeedKmh, maxSpeedKmh);
+
+  const trip = {
+    id: newTripId(),
+    startTime: new Date(points[0].t).toISOString(),
+    endTime: new Date(points[points.length-1].t).toISOString(),
+    points: points.map(p=>({lat:p.lat,lng:p.lng,t:p.t,accuracy:p.accuracy})),
+    distanceKm: Math.round(dist*100)/100,
+    durationMs,
+    avgSpeedKmh: Math.round(avgSpeedKmh*10)/10,
+    maxSpeedKmh: Math.round(maxSpeedKmh*10)/10,
+    modeGuess: modeGuess.mode,
+    modeConfidence: modeGuess.confidence,
+    modeConfirmed: null,
+    purpose: null,
+    validated: false,
+    origin: null,
+    destination: null,
+  };
+  addTrip(trip);
+  window.location.href = "trip-review.html?id=" + trip.id;
+}
+
+document.getElementById("btnStart").addEventListener("click", startTrip);
+document.getElementById("btnStop").addEventListener("click", stopTrip);
+</script>
+</body>
+</html>

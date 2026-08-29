@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Budget & Scheme Evaluation — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters" id="accountBadge"></div>
+    </div>
+    <div class="content">
+      <span class="demo-flag">⚠ Synthetic dataset for demonstration</span>
+      <div class="section-title"><h2>Where should the next rupee go?</h2></div>
+      <div class="panel">
+        <div class="form-row" style="max-width:280px;"><label>Available budget (₹ crore)</label>
+          <input type="number" id="budgetInput" value="20" min="1"></div>
+        <table><thead><tr><th>Corridor</th><th>Intervention</th><th class="num">Est. cost (₹cr)</th><th class="num">People affected</th><th class="num">Cost / person served</th></tr></thead>
+        <tbody id="optRows"></tbody></table>
+        <p style="font-size:12px;color:var(--text-muted);margin-top:8px;">Illustrative estimates for demonstration, not engineering-grade costs. Provides evidence for planners; does not make final decisions.</p>
+      </div>
+      <div class="section-title"><h2>Cost-per-trip-served comparison</h2></div>
+      <div class="panel"><canvas id="costChart" height="120"></canvas></div>
+      <div class="section-title"><h2>Scheme performance — before / after</h2></div>
+      <div class="grid grid-3" id="schemeCards"></div>
+      <div class="section-title"><h2>Annual scheme scorecard</h2></div>
+      <div class="panel"><table><thead><tr><th>Scheme</th><th>Cost</th><th class="num">PT share change</th><th class="num">Travel time change</th><th>Verdict</th></tr></thead>
+      <tbody id="scorecardRows"></tbody></table></div>
+    </div>
+  </div>
+</div>
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("budget.html", "Planning", "Budget & Scheme Evaluation");
+renderAccountBadge();
+
+const interventions = [
+  {name:"Bus frequency upgrade", costPerCorridor:4.2, peopleFactor:0.35},
+  {name:"Feeder / last-mile service", costPerCorridor:1.3, peopleFactor:0.18},
+  {name:"Pedestrian infrastructure", costPerCorridor:0.8, peopleFactor:0.10},
+];
+function renderOptimizer(){
+  const budget = parseFloat(document.getElementById("budgetInput").value) || 0;
+  const ranked = [...NATPAC_DEMO.corridors].sort((a,b)=>b.trips-a.trips);
+  let remaining = budget, rows = "";
+  for(const c of ranked){
+    for(const iv of interventions){
+      if(remaining < iv.costPerCorridor) continue;
+      const people = Math.round(c.trips * iv.peopleFactor);
+      const costPerPerson = (iv.costPerCorridor*10000000/people).toFixed(0);
+      rows += `<tr><td>${c.name}</td><td>${iv.name}</td><td class="num">${iv.costPerCorridor.toFixed(1)}</td>
+        <td class="num">${people.toLocaleString()}</td><td class="num">₹${costPerPerson}</td></tr>`;
+      remaining -= iv.costPerCorridor; break;
+    }
+    if(remaining <= 0) break;
+  }
+  document.getElementById("optRows").innerHTML = rows || `<tr><td colspan="5">Increase budget to see funded interventions.</td></tr>`;
+  const costData = ranked.slice(0,6).map(c=>({name:c.name, cost:(4.2*10000000/(c.trips*0.35)).toFixed(0)}));
+  if(window._costChart) window._costChart.destroy();
+  window._costChart = new Chart(document.getElementById("costChart"), {
+    type:"bar", data:{labels:costData.map(c=>c.name), datasets:[{label:"₹ per person served", data:costData.map(c=>c.cost), backgroundColor:"#0F6E5C"}]},
+    options:{indexAxis:'y', plugins:{legend:{display:false}}}});
+}
+document.getElementById("budgetInput").addEventListener("input", renderOptimizer);
+renderOptimizer();
+
+document.getElementById("schemeCards").innerHTML = NATPAC_DEMO.schemes.map(s=>{
+  const ptDelta = s.after.ptShare - s.before.ptShare, timeDelta = s.after.avgTravelMin - s.before.avgTravelMin;
+  return `<div class="panel"><h3 style="text-transform:none;font-size:14px;color:var(--text-strong);">${s.name}</h3>
+    <p style="font-size:12px;color:var(--text-muted);">${s.district} · ${s.cost} · ${s.date}</p>
+    <div class="chain" style="margin:10px 0 4px 0;"><div class="node">Before</div><div class="leg"><span class="mode">${s.before.ptShare}% PT</span></div><div class="node">After</div></div>
+    <div class="stat-strip" style="justify-content:flex-start;gap:20px;">
+      <div class="s"><div class="v" style="color:var(--teal-700)">${ptDelta>0?"+":""}${ptDelta}pt</div><div class="k">PT share</div></div>
+      <div class="s"><div class="v" style="color:var(--teal-700)">${timeDelta}min</div><div class="k">Avg travel time</div></div></div>
+    <p style="font-size:11.5px;color:var(--text-muted);margin-top:8px;">Correlational — not proven causation.</p></div>`;
+}).join("");
+
+document.getElementById("scorecardRows").innerHTML = NATPAC_DEMO.schemes.map(s=>{
+  const ptDelta = s.after.ptShare - s.before.ptShare, timeDelta = s.after.avgTravelMin - s.before.avgTravelMin;
+  const verdict = ptDelta>=5?"high":ptDelta>=2?"medium":"low";
+  const label = ptDelta>=5?"Strong result":ptDelta>=2?"Modest result":"Inconclusive";
+  return `<tr><td>${s.name}</td><td>${s.cost}</td><td class="num" style="color:var(--teal-700)">+${ptDelta}pt</td>
+    <td class="num" style="color:var(--teal-700)">${timeDelta}min</td><td><span class="badge ${verdict}">${label}</span></td></tr>`;
+}).join("");
+</script>
+</body>
+</html>

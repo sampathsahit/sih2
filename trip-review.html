@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Confirm Your Trip — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles">
+        <div class="eyebrow" id="topEyebrow"></div>
+        <h1 id="topTitle"></h1>
+      </div>
+    </div>
+
+    <div class="content" id="content">
+      <!-- filled by script -->
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("my-trips.html", "Field Collection", "Confirm Your Trip");
+
+const params = new URLSearchParams(window.location.search);
+const tripId = params.get("id");
+const trip = tripId ? getTrip(tripId) : null;
+const content = document.getElementById("content");
+
+if(!trip){
+  content.innerHTML = `<div class="empty">Trip not found. <a href="live-tracking.html">Start a new trip</a> or view <a href="my-trips.html">all trips</a>.</div>`;
+} else {
+  const start = new Date(trip.startTime);
+  const end = new Date(trip.endTime);
+  const conf = trip.modeConfidence;
+  const confBadge = conf>=0.75?"high":conf>=0.55?"medium":"low";
+
+  content.innerHTML = `
+    <span class="demo-flag">This is the human-in-the-loop validation step — your confirmation becomes labelled training data in a real deployment</span>
+
+    <div class="grid" style="grid-template-columns:1fr 380px;gap:16px;margin-top:16px;align-items:start;">
+      <div class="panel" style="padding:0;overflow:hidden;">
+        <div id="reviewMap" class="map h-420" style="border:none;border-radius:0;"></div>
+      </div>
+
+      <div class="panel">
+        <h2>We detected a trip</h2>
+        <p style="color:var(--text-muted);font-size:12.5px;">
+          ${start.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} → ${end.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+          &nbsp;·&nbsp; ${start.toLocaleDateString()}
+        </p>
+
+        <div class="stat-strip" style="justify-content:flex-start;gap:24px;margin:14px 0;">
+          <div class="s"><div class="v">${trip.distanceKm} km</div><div class="k">Distance</div></div>
+          <div class="s"><div class="v">${fmtDuration(trip.durationMs)}</div><div class="k">Duration</div></div>
+          <div class="s"><div class="v">${trip.avgSpeedKmh}</div><div class="k">Avg km/h</div></div>
+        </div>
+
+        <hr class="sep">
+
+        <div class="form-row">
+          <label>Detected mode &nbsp;<span class="badge ${confBadge}">${Math.round(conf*100)}% confidence</span></label>
+          <select id="modeSelect">
+            ${["Walking","Cycling","Two-wheeler","Auto-rickshaw","Car","Bus","Train","Metro","Other","Not a trip"].map(m=>
+              `<option value="${m}" ${m===trip.modeGuess?"selected":""}>${m}</option>`
+            ).join("")}
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Trip purpose</label>
+          <select id="purposeSelect">
+            ${["Work","Education","Shopping","Healthcare","Recreation","Business","Personal errand","Other"].map(p=>
+              `<option value="${p}">${p}</option>`
+            ).join("")}
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label>Origin label (optional)</label>
+          <input type="text" id="originInput" placeholder="e.g. Home">
+        </div>
+        <div class="form-row">
+          <label>Destination label (optional)</label>
+          <input type="text" id="destInput" placeholder="e.g. Office">
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:6px;">
+          <button class="btn primary" id="btnConfirm" style="flex:1;">Confirm trip</button>
+          <button class="btn danger" id="btnDiscard">Not a trip</button>
+        </div>
+        <a class="btn ghost" href="my-trips.html" style="display:block;text-align:center;margin-top:8px;">Skip for now</a>
+      </div>
+    </div>
+
+    <div class="section-title"><h2>Why this matters</h2></div>
+    <div class="evidence">
+      This confirmation step is what separates a plain GPS logger from a survey-grade mobility platform.
+      <ul>
+        <li>Your raw GPS trace stays <b>directly observed</b> data — never altered.</li>
+        <li>The mode and purpose you confirm become <b>user-validated</b> labels — the highest-trust tier.</li>
+        <li>At scale, thousands of confirmations like this one retrain the mode-detection model and improve accuracy for everyone.</li>
+      </ul>
+    </div>
+  `;
+
+  const map = L.map('reviewMap').setView([trip.points[0].lat, trip.points[0].lng], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'&copy; OpenStreetMap contributors', maxZoom:19}).addTo(map);
+  const latlngs = trip.points.map(p=>[p.lat,p.lng]);
+  const poly = L.polyline(latlngs, {color:'#0F6E5C', weight:4}).addTo(map);
+  L.circleMarker(latlngs[0], {radius:8, color:'#0F6E5C', fillColor:'#5FC9AE', fillOpacity:1}).addTo(map).bindTooltip("Origin", {permanent:false});
+  L.circleMarker(latlngs[latlngs.length-1], {radius:8, color:'#8E2E22', fillColor:'#B4432E', fillOpacity:1}).addTo(map).bindTooltip("Destination", {permanent:false});
+  map.fitBounds(poly.getBounds(), {padding:[30,30]});
+
+  document.getElementById("btnConfirm").addEventListener("click", ()=>{
+    updateTrip(trip.id, {
+      modeConfirmed: document.getElementById("modeSelect").value,
+      purpose: document.getElementById("purposeSelect").value,
+      origin: document.getElementById("originInput").value || null,
+      destination: document.getElementById("destInput").value || null,
+      validated: true
+    });
+    window.location.href = "my-trips.html";
+  });
+  document.getElementById("btnDiscard").addEventListener("click", ()=>{
+    if(confirm("Discard this trip? It will be deleted from your local trip log.")){
+      deleteTrip(trip.id);
+      window.location.href = "my-trips.html";
+    }
+  });
+}
+</script>
+</body>
+</html>

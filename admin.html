@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Government Decision Center — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters" id="accountBadge"></div>
+    </div>
+    <div class="content" id="gated"></div>
+  </div>
+</div>
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("admin.html", "Government Access", "Government Decision Center");
+renderAccountBadge();
+
+const auth = requireRole("admin");
+if(auth){
+  const gated = document.getElementById("gated");
+  const trips = getTrips();
+  const totalDemoTrips = NATPAC_DEMO.odPairs.reduce((s,p)=>s+p.trips,0);
+  const highPriority = NATPAC_DEMO.corridors.filter(c=>c.priority === "High").length;
+
+  gated.innerHTML = `
+    <span class="demo-flag">⚠ Decision-support demo: district, demand, corridor and scheme figures are synthetic Kerala data. Replace with validated official datasets before policy or investment decisions.</span>
+
+    <div class="section-title" style="margin-top:18px;"><h2>Welcome, ${auth.name}</h2></div>
+    <div class="grid grid-4">
+      <div class="panel kpi"><div class="label">Network trips / day</div><div class="value">${totalDemoTrips.toLocaleString()}</div><div class="sub">Demand evidence</div></div>
+      <div class="panel kpi"><div class="label">Priority corridors</div><div class="value">${highPriority}</div><div class="sub">Require investigation</div></div>
+      <div class="panel kpi"><div class="label">Schemes evaluated</div><div class="value">${NATPAC_DEMO.schemes.length}</div><div class="sub">Investment pipeline</div></div>
+      <div class="panel kpi"><div class="label">Citizen contribution</div><div class="value">${trips.length}</div><div class="sub">This browser only</div></div>
+    </div>
+
+    <div class="section-title"><h2>1 · Network Problems</h2></div>
+    <div class="grid grid-3">
+      <div class="panel"><h3>Traffic & Congestion</h3><p>Find recurring congestion, hotspots and corridors where intervention may be needed.</p><a class="btn" href="traffic.html">Analyze network →</a></div>
+      <div class="panel"><h3>Demand Pressure</h3><p>See where travel demand is concentrated and where major origin–destination flows occur.</p><a class="btn" href="od-matrix.html">View OD demand →</a></div>
+      <div class="panel"><h3>Live Mobility Monitor</h3><p>Review current movement evidence and distinguish observed activity from synthetic planning data.</p><a class="btn" href="live-tracking.html">Open monitor →</a></div>
+    </div>
+
+    <div class="section-title"><h2>2 · Transport Service Decisions</h2></div>
+    <div class="grid grid-3">
+      <div class="panel"><h3>Where should service be expanded?</h3><p>Identify underserved areas and evaluate route or frequency expansion against observed demand.</p><a class="btn" href="service-planning.html">Plan services →</a></div>
+      <div class="panel"><h3>Who is travelling, and how?</h3><p>Compare mode share and trip-purpose patterns to understand demand that public transport can serve.</p><a class="btn" href="modal-split.html">Analyze travel →</a></div>
+      <div class="panel"><h3>Travel-flow evidence</h3><p>Use OD flows to support corridor selection, interchange planning and network restructuring.</p><a class="btn" href="od-matrix.html">Explore flows →</a></div>
+    </div>
+
+    <div class="section-title"><h2>3 · Infrastructure Investment Decisions</h2></div>
+    <div class="grid grid-3">
+      <div class="panel"><h3>Which corridor first?</h3><p>Rank corridors using demand, congestion and planning weights instead of treating every road as equal.</p><a class="btn" href="corridors.html">Rank corridors →</a></div>
+      <div class="panel"><h3>Where should public money go?</h3><p>Compare scheme cost, mobility need and expected value before moving projects through the investment pipeline.</p><a class="btn" href="budget.html">Evaluate schemes →</a></div>
+      <div class="panel"><h3>What if we invest?</h3><p>Test proposed service, corridor or network changes and compare scenario outcomes before implementation.</p><a class="btn" href="whatif.html">Run scenario →</a></div>
+    </div>
+
+    <div class="section-title"><h2>4 · Project Impact & Accountability</h2></div>
+    <div class="panel">
+      <table>
+        <thead><tr><th>Decision question</th><th>Evidence used</th><th>Expected output</th><th>Status</th></tr></thead>
+        <tbody>
+          <tr><td>Where is intervention most urgent?</td><td>Traffic + OD + corridor demand</td><td>Priority corridor shortlist</td><td><span class="badge high">Ready</span></td></tr>
+          <tr><td>Where should transit capacity increase?</td><td>OD + mode share + service gaps</td><td>Expansion candidates</td><td><span class="badge high">Ready</span></td></tr>
+          <tr><td>Which scheme gives better value?</td><td>Cost + demand + scenario impact</td><td>Investment comparison</td><td><span class="badge medium">Review</span></td></tr>
+          <tr><td>Did an intervention improve mobility?</td><td>Before/after mobility indicators</td><td>Post-project KPI assessment</td><td><span class="badge medium">Planned</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title"><h2>5 · Decision Center</h2></div>
+    <div class="grid grid-3">
+      <div class="panel"><h3>Problem → Intervention</h3><p>Turn detected congestion, demand pressure and service gaps into a shortlist of possible interventions with the evidence behind each recommendation.</p><a class="btn primary" href="evidence.html">Open decision evidence →</a></div>
+      <div class="panel"><h3>Project Comparison</h3><p>Compare candidate projects by estimated cost, affected trips, beneficiaries, expected mobility impact and planning priority.</p><a class="btn" href="budget.html">Compare schemes →</a></div>
+      <div class="panel"><h3>Investment Discipline</h3><p>Use platform outputs as decision support alongside engineering, feasibility, environmental, financial and statutory assessments.</p><span class="badge high">Required</span></div>
+    </div>
+
+    <div class="section-title"><h2>6 · Impact Monitoring</h2></div>
+    <div class="grid grid-3">
+      <div class="panel"><h3>Before vs After</h3><p>Track whether an implemented intervention changes congestion, travel demand, travel time or service usage.</p><a class="btn" href="evidence.html#impact">View impact framework →</a></div>
+      <div class="panel"><h3>Expected vs Observed</h3><p>Compare scenario expectations with observed mobility indicators after implementation.</p><a class="btn" href="whatif.html">Review scenarios →</a></div>
+      <div class="panel"><h3>Emerging Problems</h3><p>Flag corridors where demand or congestion is increasing quickly and may require investigation.</p><a class="btn" href="traffic.html">Review network →</a></div>
+    </div>
+
+    <div class="section-title"><h2>District evidence coverage</h2></div>
+    <div class="panel">
+      <table>
+        <thead><tr><th>District</th><th class="num">Sample trips</th><th>GPS validity</th><th>Coverage</th></tr></thead>
+        <tbody>
+          ${NATPAC_DEMO.dataQuality.map(d=>`
+            <tr><td>${d.district}</td><td class="num">${d.sampleTrips.toLocaleString()}</td><td>${d.gpsValidPct}%</td>
+            <td><span class="badge ${d.coverage==='High'?'high':d.coverage==='Medium'?'medium':'low'}">${d.coverage}</span></td></tr>
+          `).join("")}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title"><h2>Current scheme pipeline</h2></div>
+    <div class="panel">
+      <table>
+        <thead><tr><th>Scheme</th><th>District</th><th>Cost</th><th>Stage</th></tr></thead>
+        <tbody>
+          ${NATPAC_DEMO.schemes.map(s=>`<tr><td>${s.name}</td><td>${s.district}</td><td>${s.cost}</td><td><span class="badge high">Evaluation</span></td></tr>`).join("")}
+        </tbody>
+      </table>
+      <a class="btn ghost" href="budget.html">Open full investment evaluation →</a>
+    </div>
+  `;
+}
+</script>
+</body>
+</html>

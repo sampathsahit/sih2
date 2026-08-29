@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Corridors & Investment Priority — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters" id="accountBadge"></div>
+    </div>
+    <div class="content">
+      <span class="demo-flag">⚠ Synthetic dataset for demonstration</span>
+      <div class="grid" style="grid-template-columns:1fr 320px;gap:16px;margin-top:16px;align-items:start;">
+        <div class="panel">
+          <div class="panel-head"><h2>Corridors ranked by investment priority</h2></div>
+          <table>
+            <thead><tr><th>Rank</th><th>Corridor</th><th class="num">Trips/day</th><th class="num">Growth</th><th>PT share</th><th class="num">Priority score</th></tr></thead>
+            <tbody id="rankRows"></tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Priority score weights</h2>
+          <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Planners can tune this; the formula stays visible.</p>
+          <div id="weightSliders"></div>
+        </div>
+      </div>
+      <div class="section-title"><h2>Why the top corridor ranked #1</h2></div>
+      <div class="panel" id="whyPanel"></div>
+    </div>
+  </div>
+</div>
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("corridors.html", "Planning", "Corridors & Investment Priority");
+renderAccountBadge();
+let weights = {demand:30, growth:15, access:15, congestion:15, ptGap:10, shift:10, safety:5};
+
+function renderSliders(){
+  const labels = {demand:"Demand",growth:"Growth",access:"Accessibility gap",congestion:"Congestion",ptGap:"Public transport gap",shift:"Mode-shift potential",safety:"Safety"};
+  document.getElementById("weightSliders").innerHTML = Object.keys(weights).map(k=>`
+    <div class="form-row"><label>${labels[k]} — <span class="mono">${weights[k]}%</span></label>
+      <input type="range" min="0" max="40" value="${weights[k]}" data-k="${k}" class="wSlider"></div>
+  `).join("");
+  document.querySelectorAll(".wSlider").forEach(s=>{
+    s.addEventListener("input", e=>{ weights[e.target.dataset.k]=parseInt(e.target.value); renderSliders(); renderRanking(); });
+  });
+}
+function renderRanking(){
+  const scored = NATPAC_DEMO.corridors.map(c=>({...c, score: NATPAC_DEMO.investmentScore(c, weights)})).sort((a,b)=>b.score-a.score);
+  document.getElementById("rankRows").innerHTML = scored.map((c,i)=>{
+    const priority = i<2?"high":i<5?"medium":"low";
+    return `<tr><td class="mono">#${i+1}</td><td>${c.name}</td><td class="num">${c.trips.toLocaleString()}</td>
+      <td class="num" style="color:var(--teal-700)">+${c.growth.toFixed(1)}%</td>
+      <td><span class="badge ${c.ptShare>=30?'high':c.ptShare>=18?'medium':'low'}">${c.ptShare.toFixed(0)}%</span></td>
+      <td class="num"><span class="badge ${priority}">${(c.score*100).toFixed(0)}</span></td></tr>`;
+  }).join("");
+  const top = scored[0];
+  document.getElementById("whyPanel").innerHTML = `
+    <h3 style="text-transform:none;font-size:15px;color:var(--text-strong);">${top.name}</h3>
+    <div class="evidence"><ul>
+      <li><b>${top.trips.toLocaleString()}</b> daily trips — ${(top.demand*100).toFixed(0)}% of the demand scale</li>
+      <li><b>+${top.growth.toFixed(1)}%</b> growth over the comparison period</li>
+      <li>Public transport share only <b>${top.ptShare.toFixed(0)}%</b> vs ${top.pvShare.toFixed(0)}% private-vehicle share</li>
+      <li>Mode-shift potential score: <b>${(top.shiftPotential*100).toFixed(0)}/100</b></li>
+    </ul>Composite priority score: <b>${(top.score*100).toFixed(0)}/100</b>. Possible implication: evaluate public transport service level on this corridor.</div>`;
+}
+renderSliders(); renderRanking();
+</script>
+</body>
+</html>

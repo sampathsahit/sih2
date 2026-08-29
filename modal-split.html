@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Modal Split & Purpose — NATPAC Mobility Intelligence</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<div class="shell">
+  <nav class="rail" id="rail"></nav>
+  <div class="main">
+    <div class="pulse-bar" id="pulseBar"></div>
+    <div class="topbar">
+      <div class="titles"><div class="eyebrow" id="topEyebrow"></div><h1 id="topTitle"></h1></div>
+      <div class="filters"><span class="chip-select">Kerala — All Districts</span></div>
+    </div>
+    <div class="content">
+      <span class="demo-flag">⚠ Synthetic dataset for demonstration</span>
+
+      <div class="grid grid-2" style="margin-top:16px;">
+        <div class="panel">
+          <div class="panel-head"><h2>Modal split, state-wide</h2></div>
+          <canvas id="modalChart" height="200"></canvas>
+          <p style="font-size:12.5px;margin-top:10px;color:var(--text-muted);">Bus share increased from 26% to 29% over the comparison period.</p>
+          <div class="evidence" style="margin-top:8px;">The increase in public-transport share may indicate improved transit usage — investigate whether it corresponds to service changes, seasonal effects, or other factors before treating it as causal.</div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Trip purpose distribution</h2></div>
+          <canvas id="purposeChart" height="200"></canvas>
+        </div>
+      </div>
+
+      <div class="section-title"><h2>Modal split by corridor</h2></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Corridor</th><th class="num">Bus</th><th class="num">Two-wheeler</th><th class="num">Car</th><th class="num">Walk</th><th class="num">Rail</th><th class="num">Auto</th></tr></thead>
+          <tbody id="corridorModeRows"></tbody>
+        </table>
+      </div>
+
+      <div class="section-title"><h2>Purpose by top corridor — work trips</h2></div>
+      <div class="panel">
+        <p style="margin-bottom:10px;">Selecting a corridor breaks down what share of its trips are work-related — used to size peak-hour public transport demand.</p>
+        <div id="workBreakdown"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/demo-data.js"></script>
+<script src="assets/js/app.js"></script>
+<script>
+renderShell("modal-split.html", "Trips & Demand", "Modal Split & Trip Purpose");
+
+const ms = NATPAC_DEMO.modalSplit, msPrev = NATPAC_DEMO.modalSplitPrev;
+new Chart(document.getElementById("modalChart"), {
+  type:"bar",
+  data:{labels:Object.keys(ms), datasets:[
+    {label:"Previous period", data:Object.values(msPrev), backgroundColor:"#D8E4E0"},
+    {label:"Current period", data:Object.values(ms), backgroundColor:"#0F6E5C"}
+  ]},
+  options:{plugins:{legend:{position:"bottom"}}, scales:{y:{title:{display:true,text:"% of trips"}}}}
+});
+
+const ps = NATPAC_DEMO.purposeSplit;
+new Chart(document.getElementById("purposeChart"), {
+  type:"pie",
+  data:{labels:Object.keys(ps), datasets:[{data:Object.values(ps),
+    backgroundColor:["#0F6E5C","#5FC9AE","#B8862B","#3A6EA5","#B4432E","#8A5E14"]}]},
+  options:{plugins:{legend:{position:"right", labels:{boxWidth:10,font:{size:11}}}}}
+});
+
+document.getElementById("corridorModeRows").innerHTML = NATPAC_DEMO.corridors.map(c=>{
+  const p = NATPAC_DEMO.odPairs.find(p=>p.o===c.o && p.d===c.d);
+  return `<tr>
+    <td>${c.name}</td>
+    <td class="num">${p.modes.bus}%</td>
+    <td class="num">${p.modes.twoWheeler}%</td>
+    <td class="num">${p.modes.car}%</td>
+    <td class="num">${p.modes.walk}%</td>
+    <td class="num">${p.modes.rail}%</td>
+    <td class="num">${p.modes.auto}%</td>
+  </tr>`;
+}).join("");
+
+const topWork = [...NATPAC_DEMO.odPairs].sort((a,b)=>(b.purpose.work*b.trips)-(a.purpose.work*a.trips)).slice(0,4);
+document.getElementById("workBreakdown").innerHTML = topWork.map(p=>{
+  const workTrips = Math.round(p.trips*p.purpose.work/100);
+  return `<div style="margin-bottom:12px;">
+    <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+      <b>${NATPAC_DEMO.zoneName(p.o)} → ${NATPAC_DEMO.zoneName(p.d)}</b>
+      <span class="mono">${workTrips.toLocaleString()} work trips/day (${p.purpose.work}%)</span>
+    </div>
+    <div style="height:8px;background:var(--canvas);border-radius:4px;overflow:hidden;">
+      <div style="width:${p.purpose.work}%;height:100%;background:var(--teal-500);"></div>
+    </div>
+  </div>`;
+}).join("");
+</script>
+</body>
+</html>
